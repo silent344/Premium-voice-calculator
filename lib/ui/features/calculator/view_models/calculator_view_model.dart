@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:voice_calculator/data/repositories/history_repository.dart';
@@ -33,6 +34,8 @@ class CalculatorViewModel extends ChangeNotifier {
   // Active Voice Listening state
   String _listeningTranscript =
       'Fifteen percent tip on two hundred forty dollars, split by four';
+  String _committedTranscript = '';
+  String _currentUtterance = '';
   double? _followUpBaseValue;
   bool _isPaused = false;
   bool get isPaused => _isPaused;
@@ -42,6 +45,10 @@ class CalculatorViewModel extends ChangeNotifier {
 
   bool _speechAvailable = false;
   bool get speechAvailable => _speechAvailable;
+
+  bool _speechInitialized = false;
+  bool _disposed = false;
+  Timer? _continueTimer;
 
   VoiceParseOutput get currentVoiceOutput => VoiceParser.parse(
         _listeningTranscript,
@@ -81,6 +88,8 @@ class CalculatorViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _continueTimer?.cancel();
     _stopSpeech();
     super.dispose();
   }
@@ -115,6 +124,9 @@ class CalculatorViewModel extends ChangeNotifier {
   }
 
   Future<void> openListening({String? seedPrompt}) async {
+    _continueTimer?.cancel();
+    _committedTranscript = '';
+    _currentUtterance = '';
     final cleaned = seedPrompt?.trim() ?? '';
     if (cleaned.isNotEmpty &&
         cleaned != 'Tap mic to speak a calculation' &&
@@ -128,32 +140,52 @@ class CalculatorViewModel extends ChangeNotifier {
     await _startSpeech();
   }
 
+  void _commitCurrentUtterance() {
+    if (_currentUtterance.isEmpty) return;
+    _committedTranscript = _committedTranscript.isEmpty
+        ? _currentUtterance
+        : '$_committedTranscript $_currentUtterance';
+    _currentUtterance = '';
+    _listeningTranscript = _committedTranscript;
+  }
+
+  void _scheduleContinueListening({int delayMs = 350}) {
+    _continueTimer?.cancel();
+    if (_disposed || _isPaused || _overlay != ActiveOverlay.listening) return;
+    _continueTimer = Timer(Duration(milliseconds: delayMs), () {
+      if (!_disposed && !_isPaused && _overlay == ActiveOverlay.listening) {
+        _beginListenChunk();
+      }
+    });
+  }
+
   Future<void> _startSpeech() async {
     try {
-      _speechAvailable = await _speech.initialize(
-        onStatus: (_) {},
-        onError: (_) {},
-      );
-      if (_speechAvailable && !_isPaused) {
-        await _speech.listen(
-          onResult: (res) {
-            final text = res.recognizedWords.trim();
-            if (text.isNotEmpty) {
-              _followUpBaseValue = null;
-              _listeningTranscript = text;
-              notifyListeners();
+      if (!_speechInitialized) {
+        _speechAvailable = await _speech.initialize(
+          onStatus: (status) {
+            if (_disposed) return;
+            if ((status == 'done' || status == 'notListening') &&
+                _overlay == ActiveOverlay.listening &&
+                !_isPaused) {
+              _commitCurrentUtterance();
+              _scheduleContinueListening(delayMs: 350);
             }
           },
-          onSoundLevelChange: (level) {
-            // Normalize dB (-2..10 typical plugin range) into 0.0..1.0
-            _soundLevel = ((level + 2) / 12).clamp(0.15, 1.0);
-            notifyListeners();
+          onError: (err) {
+            if (_disposed) return;
+            final msg = err.errorMsg.toLowerCase();
+            if (msg.contains('permission')) return;
+            if (_overlay == ActiveOverlay.listening && !_isPaused) {
+              _commitCurrentUtterance();
+              _scheduleContinueListening(delayMs: 450);
+            }
           },
-          listenOptions: SpeechListenOptions(
-            partialResults: true,
-            cancelOnError: false,
-          ),
         );
+        _speechInitialized = true;
+      }
+      if (_speechAvailable && !_isPaused && _overlay == ActiveOverlay.listening) {
+        await _beginListenChunk();
       }
     } catch (_) {
       _speechAvailable = false;
@@ -161,7 +193,48 @@ class CalculatorViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _beginListenChunk() async {
+    if (_disposed || _isPaused || _overlay != ActiveOverlay.listening) return;
+    try {
+      if (_speech.isListening) {
+        await _speech.stop();
+      }
+      await _speech.listen(
+        onResult: (res) {
+          if (_disposed || _overlay != ActiveOverlay.listening) return;
+          final text = res.recognizedWords.trim();
+          if (text.isNotEmpty) {
+            _followUpBaseValue = null;
+            _currentUtterance = text;
+            _listeningTranscript = _committedTranscript.isEmpty
+                ? _currentUtterance
+                : '$_committedTranscript $_currentUtterance';
+            if (res.finalResult) {
+              _commitCurrentUtterance();
+            }
+            notifyListeners();
+          }
+        },
+        onSoundLevelChange: (level) {
+          // Normalize dB (-2..10 typical plugin range) into 0.0..1.0
+          _soundLevel = ((level + 2) / 12).clamp(0.15, 1.0);
+          notifyListeners();
+        },
+        listenOptions: SpeechListenOptions(
+          partialResults: true,
+          cancelOnError: false,
+          listenMode: ListenMode.dictation,
+          listenFor: const Duration(seconds: 60),
+          pauseFor: const Duration(seconds: 6),
+        ),
+      );
+    } catch (_) {
+      // Ignore transient recognizer restart errors
+    }
+  }
+
   Future<void> _stopSpeech() async {
+    _continueTimer?.cancel();
     try {
       if (_speech.isListening) {
         await _speech.stop();
@@ -186,6 +259,8 @@ class CalculatorViewModel extends ChangeNotifier {
     final trimmed = command.trim();
     if (trimmed.isEmpty) return;
     _followUpBaseValue = null;
+    _committedTranscript = '';
+    _currentUtterance = '';
     _listeningTranscript = trimmed;
     notifyListeners();
   }
@@ -193,6 +268,8 @@ class CalculatorViewModel extends ChangeNotifier {
   void handleSuggestionTap(SuggestionChipModel chip) {
     if (chip.actionText == '__SPEAK_AGAIN__') {
       _followUpBaseValue = null;
+      _committedTranscript = '';
+      _currentUtterance = '';
       _isPaused = false;
       notifyListeners();
       _startSpeech();
