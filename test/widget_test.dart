@@ -71,13 +71,12 @@ void main() {
     final phraseFinder = find.text('“5 feet 8 inches in cm”');
     await tester.scrollUntilVisible(
       phraseFinder,
-      100,
+      120,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.timedDrag(
-      find.byType(Scrollable).last,
-      const Offset(0, -90),
-      const Duration(milliseconds: 500),
+    await Scrollable.ensureVisible(
+      tester.element(phraseFinder),
+      alignment: 0.5,
     );
     await tester.pump();
     await tester.tap(phraseFinder);

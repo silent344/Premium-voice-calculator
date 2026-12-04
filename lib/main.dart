@@ -59,80 +59,135 @@ class VoiceCalculatorShell extends StatelessWidget {
       listenable: viewModel,
       builder: (context, _) {
         return Scaffold(
-          body: Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFFF6FAFF),
-                  Color(0xFFF4F8FF),
-                  Color(0xFFECFDF5),
-                ],
-                stops: [0.0, 0.58, 1.0],
-              ),
-            ),
-            child: Stack(
-              children: [
-                // Ambient soft sky-mint top radial glow
-                Positioned(
-                  top: -60,
-                  right: -40,
-                  child: Container(
-                    width: 240,
-                    height: 240,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFFCCFBF1).withValues(alpha: 0.45),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 80,
-                  left: -60,
-                  child: Container(
-                    width: 220,
-                    height: 220,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.skyWash.withValues(alpha: 0.55),
-                    ),
-                  ),
-                ),
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              final isDesktop = constraints.maxWidth > 520;
+              final frameWidth = isDesktop ? 420.0 : constraints.maxWidth;
+              final frameHeight = isDesktop
+                  ? (constraints.maxHeight <= 680
+                      ? constraints.maxHeight
+                      : (constraints.maxHeight - 32).clamp(640.0, 860.0))
+                  : constraints.maxHeight;
 
-                // Main Shell (Standard / Voice / Convert)
-                SafeArea(
-                  child: Column(
-                    children: [
-                      _TopNavRow(viewModel: viewModel),
-                      Expanded(
-                        child: viewModel.activeTab == AppTab.convert
-                            ? ConvertHubView(viewModel: viewModel)
-                            : HomeCalculatorView(viewModel: viewModel),
+              final appShell = Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFFF6FAFF),
+                      Color(0xFFF4F8FF),
+                      Color(0xFFECFDF5),
+                    ],
+                    stops: [0.0, 0.58, 1.0],
+                  ),
+                ),
+                child: Stack(
+                  children: [
+                    // Ambient soft sky-mint top radial glow
+                    Positioned(
+                      top: -60,
+                      right: -40,
+                      child: Container(
+                        width: 240,
+                        height: 240,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: const Color(0xFFCCFBF1).withValues(alpha: 0.45),
+                        ),
                       ),
+                    ),
+                    Positioned(
+                      top: 80,
+                      left: -60,
+                      child: Container(
+                        width: 220,
+                        height: 220,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.skyWash.withValues(alpha: 0.55),
+                        ),
+                      ),
+                    ),
+
+                    // Main Shell (Standard / Voice / Convert)
+                    SafeArea(
+                      child: Column(
+                        children: [
+                          _TopNavRow(viewModel: viewModel),
+                          Expanded(
+                            child: viewModel.activeTab == AppTab.convert
+                                ? ConvertHubView(viewModel: viewModel)
+                                : HomeCalculatorView(viewModel: viewModel),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Screen 3 Overlay: Smart Voice History
+                    if (viewModel.overlay == ActiveOverlay.history)
+                      Positioned.fill(
+                        child: VoiceHistoryView(viewModel: viewModel),
+                      ),
+
+                    // Voice Guide Overlay: How to Say & What to Say
+                    if (viewModel.overlay == ActiveOverlay.guide)
+                      Positioned.fill(
+                        child: VoiceGuideView(viewModel: viewModel),
+                      ),
+
+                    // Screen 2 Overlay: Active Voice Listening
+                    if (viewModel.overlay == ActiveOverlay.listening)
+                      Positioned.fill(
+                        child: VoiceListeningView(viewModel: viewModel),
+                      ),
+                  ],
+                ),
+              );
+
+              if (!isDesktop) return appShell;
+
+              return Container(
+                width: double.infinity,
+                height: double.infinity,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFFF3F9FF),
+                      Color(0xFFFFFFFF),
+                      Color(0xFFEDF7FF),
                     ],
                   ),
                 ),
-
-                // Screen 3 Overlay: Smart Voice History
-                if (viewModel.overlay == ActiveOverlay.history)
-                  Positioned.fill(
-                    child: VoiceHistoryView(viewModel: viewModel),
+                alignment: Alignment.center,
+                child: Container(
+                  width: frameWidth,
+                  height: frameHeight,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(40),
+                    border: Border.all(color: Colors.white, width: 4),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.cyanAccent.withValues(alpha: 0.14),
+                        blurRadius: 48,
+                        offset: const Offset(0, 20),
+                      ),
+                      BoxShadow(
+                        color: AppColors.slateNavy.withValues(alpha: 0.08),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
                   ),
-
-                // Voice Guide Overlay: How to Say & What to Say
-                if (viewModel.overlay == ActiveOverlay.guide)
-                  Positioned.fill(
-                    child: VoiceGuideView(viewModel: viewModel),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(36),
+                    child: appShell,
                   ),
-
-                // Screen 2 Overlay: Active Voice Listening
-                if (viewModel.overlay == ActiveOverlay.listening)
-                  Positioned.fill(
-                    child: VoiceListeningView(viewModel: viewModel),
-                  ),
-              ],
-            ),
+                ),
+              );
+            },
           ),
         );
       },

@@ -98,29 +98,32 @@ class VoiceGuideView extends StatelessWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Voice Guide',
-                            style: TextStyle(
-                              fontSize: 27,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.6,
-                              color: AppColors.slateNavy,
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Voice Guide',
+                              style: TextStyle(
+                                fontSize: 27,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.6,
+                                color: AppColors.slateNavy,
+                              ),
                             ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'How to say & what to say · Tap any phrase to try',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.mutedSlate,
+                            SizedBox(height: 2),
+                            Text(
+                              'How to say & what to say · Tap any phrase to try',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.mutedSlate,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 10),
                       GestureDetector(
                         onTap: viewModel.closeOverlay,
                         child: Container(

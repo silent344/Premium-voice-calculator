@@ -280,24 +280,31 @@ class _GlowingVoicePillState extends State<_GlowingVoicePill>
         child: AnimatedBuilder(
           animation: _waveCtrl,
           builder: (context, _) {
-            return Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _buildBars(heightsLeft, _waveCtrl.value),
-                const SizedBox(width: 8),
-                const Icon(Icons.mic_none_rounded, size: 20, color: AppColors.slateNavy),
-                const SizedBox(width: 8),
-                _buildBars(heightsRight, 1.0 - _waveCtrl.value),
-                const SizedBox(width: 10),
-                const Text(
-                  'Tap or say ‘Hey Calc’',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.slateNavy,
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _buildBars(heightsLeft, _waveCtrl.value),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.mic_none_rounded, size: 19, color: AppColors.slateNavy),
+                  const SizedBox(width: 6),
+                  _buildBars(heightsRight, 1.0 - _waveCtrl.value),
+                  const SizedBox(width: 8),
+                  const Flexible(
+                    child: Text(
+                      'Tap or say ‘Hey Calc’',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.slateNavy,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             );
           },
         ),
