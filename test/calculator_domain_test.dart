@@ -84,5 +84,13 @@ void main() {
       );
       expect(VoiceParser.extractWakeCommand('calculate 25 plus 10'), isNull);
     });
+
+    test('parses slow natural and Indian-English speech patterns', () {
+      expect(VoiceParser.parse('5 point 5 times 2').numericValue, closeTo(11, 0.001));
+      expect(VoiceParser.parse('10 into 5').numericValue, equals(50));
+      expect(VoiceParser.parse('2 lakh plus 18 percent').numericValue, equals(236000));
+      expect(VoiceParser.parse('subtract 25 from 100').numericValue, equals(75));
+      expect(VoiceParser.parse('100 divide 4').numericValue, equals(25));
+    });
   });
 }

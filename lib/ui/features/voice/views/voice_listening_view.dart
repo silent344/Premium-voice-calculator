@@ -264,6 +264,31 @@ class _VoiceListeningViewState extends State<VoiceListeningView> {
                                   ),
                                 ),
                               ),
+                              const SizedBox(width: 4),
+                              GestureDetector(
+                                onTap: () {
+                                  _commandController.clear();
+                                  widget.viewModel.clearListeningTranscript();
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(999),
+                                    color: const Color(0xFFE2ECF8),
+                                  ),
+                                  child: const Text(
+                                    'Clear',
+                                    style: TextStyle(
+                                      color: AppColors.indigoSlate,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ),

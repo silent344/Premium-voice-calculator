@@ -41,7 +41,13 @@ class VoiceParser {
   static const Map<String, int> _scaleNumbers = {
     'hundred': 100,
     'thousand': 1000,
+    'lakh': 100000,
+    'lakhs': 100000,
+    'lac': 100000,
+    'lacs': 100000,
     'million': 1000000,
+    'crore': 10000000,
+    'crores': 10000000,
     'billion': 1000000000,
   };
 
@@ -243,6 +249,19 @@ class VoiceParser {
         continue;
       }
 
+      // Support digits followed by scale or "point" (e.g. "5 point 5", "10 thousand", "2 lakh")
+      if (RegExp(r'^\d+$').hasMatch(clean)) {
+        final digitVal = int.parse(clean);
+        if (afterPoint) {
+          decimals.write(clean);
+        } else {
+          if (inNumber) flush();
+          current = digitVal;
+          inNumber = true;
+        }
+        continue;
+      }
+
       final scale = _scaleNumbers[clean];
       if (scale != null && !afterPoint) {
         if (!inNumber) current = 1;
@@ -267,8 +286,9 @@ class VoiceParser {
     final transcript = rawTranscript.trim();
     final normalized = wordsToNumbers(transcript)
         .replaceAll(',', '')
-        .replaceAll(RegExp(r'\bper\s*cent\b', caseSensitive: false), '%')
-        .replaceAll(RegExp(r'\bpercent\b', caseSensitive: false), '%')
+        .replaceAll(RegExp(r'\s*\bper\s*cent\b', caseSensitive: false), '%')
+        .replaceAll(RegExp(r'\s*\bpercent\b', caseSensitive: false), '%')
+        .replaceAll(RegExp(r'\s+%'), '%')
         .trim();
     final lower = normalized.toLowerCase();
 
@@ -589,10 +609,16 @@ class VoiceParser {
       }
     }
 
-    // 8. Natural language arithmetic
+    // 8. Natural language arithmetic (including Indian-English "into", "by", "lakh", "crore")
     var mathExpr = lower
+        .replaceAllMapped(
+          RegExp(r'\bsubtract\s+(\d+(?:\.\d+)?)\s+from\s+(\d+(?:\.\d+)?)'),
+          (m) => '${m[2]} - ${m[1]}',
+        )
+        .replaceAllMapped(RegExp(r'\bhalf\s+of\s+(\d+(?:\.\d+)?)'), (m) => '0.5 * ${m[1]}')
+        .replaceAllMapped(RegExp(r'\b(?:double|twice)\s+(?:of\s+)?(\d+(?:\.\d+)?)'), (m) => '2 * ${m[1]}')
         .replaceAll(
-          RegExp(r'\b(?:calculate|what is|what’s|compute|evaluate|monthly savings|total|tax|months?|dollars?|please|hey calc)\b'),
+          RegExp(r'\b(?:calculate|what is|what’s|compute|evaluate|monthly savings|total|tax|months?|dollars?|rupees?|please|hey calc|yeh calc|um|uh|equals?|equal to)\b'),
           ' ',
         )
         .replaceAllMapped(RegExp(r'\bsquare root of\s*(\d+(?:\.\d+)?)'), (m) => 'sqrt(${m[1]})')
@@ -602,8 +628,8 @@ class VoiceParser {
         .replaceAll(RegExp(r'\bto the power of\b|\bpower\b'), '^')
         .replaceAll(RegExp(r'\bplus\b|\badded to\b|\badd\b'), '+')
         .replaceAll(RegExp(r'\bminus\b|\bsubtract\b|\bless\b'), '-')
-        .replaceAll(RegExp(r'\btimes\b|\bmultiplied by\b|\bmultiply by\b|\bx\b'), '*')
-        .replaceAll(RegExp(r'\bdivided by\b|\bover\b'), '/')
+        .replaceAll(RegExp(r'\btimes\b|\bmultiplied by\b|\bmultiply by\b|\bmultiply\b|\binto\b|\bx\b'), '*')
+        .replaceAll(RegExp(r'\bdivided by\b|\bdivide by\b|\bdivide\b|\bby\b|\bover\b'), '/')
         .replaceAll(RegExp(r'\bof\b'), '*')
         .replaceAll(RegExp(r'[^0-9+\-*/%^().sqrt\s]'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')

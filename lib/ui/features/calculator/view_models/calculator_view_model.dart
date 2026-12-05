@@ -149,9 +149,9 @@ class CalculatorViewModel extends ChangeNotifier {
     _listeningTranscript = _committedTranscript;
   }
 
-  void _scheduleContinueListening({int delayMs = 350}) {
-    _continueTimer?.cancel();
+  void _scheduleContinueListening({int delayMs = 80}) {
     if (_disposed || _isPaused || _overlay != ActiveOverlay.listening) return;
+    if (_continueTimer?.isActive ?? false) return;
     _continueTimer = Timer(Duration(milliseconds: delayMs), () {
       if (!_disposed && !_isPaused && _overlay == ActiveOverlay.listening) {
         _beginListenChunk();
@@ -169,7 +169,7 @@ class CalculatorViewModel extends ChangeNotifier {
                 _overlay == ActiveOverlay.listening &&
                 !_isPaused) {
               _commitCurrentUtterance();
-              _scheduleContinueListening(delayMs: 350);
+              _scheduleContinueListening(delayMs: 80);
             }
           },
           onError: (err) {
@@ -178,7 +178,7 @@ class CalculatorViewModel extends ChangeNotifier {
             if (msg.contains('permission')) return;
             if (_overlay == ActiveOverlay.listening && !_isPaused) {
               _commitCurrentUtterance();
-              _scheduleContinueListening(delayMs: 450);
+              _scheduleContinueListening(delayMs: 120);
             }
           },
         );
@@ -195,10 +195,8 @@ class CalculatorViewModel extends ChangeNotifier {
 
   Future<void> _beginListenChunk() async {
     if (_disposed || _isPaused || _overlay != ActiveOverlay.listening) return;
+    if (_speech.isListening) return;
     try {
-      if (_speech.isListening) {
-        await _speech.stop();
-      }
       await _speech.listen(
         onResult: (res) {
           if (_disposed || _overlay != ActiveOverlay.listening) return;
@@ -224,8 +222,8 @@ class CalculatorViewModel extends ChangeNotifier {
           partialResults: true,
           cancelOnError: false,
           listenMode: ListenMode.dictation,
-          listenFor: const Duration(seconds: 60),
-          pauseFor: const Duration(seconds: 6),
+          listenFor: const Duration(minutes: 3),
+          pauseFor: const Duration(seconds: 15),
         ),
       );
     } catch (_) {
@@ -252,6 +250,14 @@ class CalculatorViewModel extends ChangeNotifier {
     } else {
       await _startSpeech();
     }
+    notifyListeners();
+  }
+
+  void clearListeningTranscript() {
+    _followUpBaseValue = null;
+    _committedTranscript = '';
+    _currentUtterance = '';
+    _listeningTranscript = 'Speak slowly — pause anytime';
     notifyListeners();
   }
 
